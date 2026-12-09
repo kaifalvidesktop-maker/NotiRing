@@ -46,6 +46,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Perms.listenerOn(this)) try { // nudge Android to (re)bind the listener
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, NotiListener::class.java)
+            )
+        } catch (_: Exception) {}
         tick.intValue++ // lets screens re-check permissions after returning from Settings
     }
 }

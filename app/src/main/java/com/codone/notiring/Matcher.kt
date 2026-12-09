@@ -12,6 +12,14 @@ object Matcher {
     /** Global "never ring" window (e.g. exams, meetings). Off or start==end means never quiet. */
     fun inQuiet(on: Boolean, start: Int, end: Int, now: Int): Boolean = on && start != end && inWindow(now, start, end)
 
+    /** Minutes until the active window containing [now] ends. 0 = all day / unknown, otherwise at least 1. */
+    fun minutesLeft(r: Rule, now: Int): Int {
+        if (r.allDay) return 0
+        val slot = r.windows().firstOrNull { inWindow(now, it.s, it.e) } ?: return 0
+        if (slot.s == slot.e) return 0
+        return (((slot.e - now) + 1440) % 1440).coerceAtLeast(1)
+    }
+
     fun inAnyWindow(r: Rule, now: Int): Boolean = r.allDay || r.windows().any { inWindow(now, it.s, it.e) }
 
     /** "a, b ,c" → ["a","b","c"] */

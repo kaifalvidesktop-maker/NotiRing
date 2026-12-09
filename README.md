@@ -2,7 +2,7 @@
 
 Android app (Kotlin + Jetpack Compose, black & violet UI) that reads **WhatsApp, Messenger, Telegram, imo** notifications and rings a **loud alarm** when the message comes from a **chosen person/group** during a **chosen time of day**.
 
-Part of the Codone project family. Status: **v1.0.0 (~2,500 Kotlin lines incl. tests)**. Pure logic (Models, Matcher, Stats, Templates) compiled with kotlinc and **34 unit tests pass**. Android/Compose code is NOT yet built — first job for any agent with Android Studio: Sync, build, run on phone, fix errors.
+Part of the Codone project family. Status: **v1.1.0 (~2,500 Kotlin lines incl. tests)**. Pure logic (Models, Matcher, Stats, Templates) compiled with kotlinc and **34 unit tests pass**. Android/Compose code is NOT yet built — first job for any agent with Android Studio: Sync, build, run on phone, fix errors.
 
 ---
 ## 1. How it works (flow)
@@ -116,6 +116,7 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 | Date | Agent/Role | Change | Files |
 |---|---|---|---|
 | 2026-12-08 | Initial author | v0.1 MVP created | all |
+| 2026-12-09 | Initial author | v1.1.0: voice alarm (`Rule.voice`, TTS loop in AlarmService, `Matcher.minutesLeft`, auto-stop at window end), TTS `<queries>` | Models, Matcher, AlarmService, RulesScreen, manifest |
 | 2026-12-08 | Initial author | v1.0.0: vibration patterns, `Stats.kt` extracted (pure), adaptive icon, splash, signing/ProGuard, androidTest, allowBackup=false | Models, AlarmService, RulesScreen, Stats, res, gradle |
 | 2026-12-08 | Initial author | v0.3.1: per-rule snooze (`Rule.snooze`, `AlarmService.X_SNOOZE`), Pause/Resume all rules, Reset all data (`Store.resetAll`) | Models, AlarmService, RulesScreen, SetupScreen, Store |
 | 2026-12-08 | Initial author | v0.3: multi time slots, per-rule tone/vibrate/volume, exclude words, onboarding, simulator, diagnostics, stats, templates, quiet hours, slide-to-stop, share log, log cap 500. `Matcher.check/inQuiet` added; `AlarmService.start` got optional `rule`; `Rule` gained `extra, exclude, tone, vibrate, volume`; `SetupScreen` signature changed | Models, Matcher, Store, NotiListener, AlarmService, AlarmActivity, RulesScreen, SetupScreen, MainActivity, new screens |
@@ -126,6 +127,9 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 2. Run on Android 8.0+ (API 26+). Android Studio creates the Gradle wrapper if missing.
 3. First launch shows the onboarding wizard (Setup tab → Tools → *Show setup guide again* to replay). Otherwise: **Setup** tab → grant all 4 permissions → **Rules** tab → add a person/group → **Home → Test alarm**. Use **Setup → Tools → Rule simulator / Diagnostics** to debug matching; paste Diagnostics output into an agent chat to tune parsing.
 
+## Voice alarm
+Per rule: *Ringtone only / Ringtone + voice / Voice only*. `AlarmService` uses `TextToSpeech` to say "<title> says <text>" on repeat (1.5 s gap, ALARM stream) until Stop, snooze, or the rule's time window ends (`Matcher.minutesLeft`). Needs a TTS voice installed for the language (falls back to English). Manifest has `<queries>` for the TTS service.
+
 ## 9. Not done (open for agents)
 - Bangla UI strings (all UI text is hardcoded English; extract to `strings.xml` + `values-bn/`)
 - Room migration (JSON store is enough for 500 log rows; only worth it if data grows)
@@ -135,4 +139,4 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 Copy `keystore.properties.example` → `keystore.properties`, create a keystore (`keytool -genkey -v -keystore notiring-release.jks -alias notiring -keyalg RSA -keysize 2048 -validity 10000`), then `./gradlew assembleRelease`.
 
 ## 11. GitHub Actions
-`.github/workflows/build.yml` runs unit tests + builds a debug APK on every push/PR (download it from the run's *Artifacts*). Push a tag like `v1.0.0` to build a signed release APK and attach it to a GitHub Release (needs secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
+`.github/workflows/main.yml` runs unit tests + builds a debug APK on every push/PR (download it from the run's *Artifacts*). Push a tag like `v1.0.0` to build a signed release APK and attach it to a GitHub Release (needs secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).

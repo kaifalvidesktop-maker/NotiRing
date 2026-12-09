@@ -19,11 +19,14 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
 
 /** Foreground service: plays the alarm on the ALARM stream, vibrates, shows full-screen UI. */
 class AlarmService : Service() {
@@ -32,6 +35,9 @@ class AlarmService : Service() {
     private val h = Handler(Looper.getMainLooper())
     private var app = ""; private var title = ""; private var text = ""
     private var ruleName = ""; private var tone = ""; private var vib = true; private var volPct = 100; private var snoozeOverride = 0; private var vibPat = 0
+    private var voiceMode = VOICE_OFF; private var leftMin = 0; private var speech = ""
+    private var tts: TextToSpeech? = null; private var ttsReady = false
+    private val speakAgain = Runnable { speakOnce() }
     private val autoStop = Runnable { shutdown() }
     private val resume = Runnable { startRinging() }
     private var vol = 1f
@@ -60,6 +66,10 @@ class AlarmService : Service() {
                 volPct = intent?.getIntExtra(X_VOL, 100) ?: 100
                 snoozeOverride = intent?.getIntExtra(X_SNOOZE, 0) ?: 0
                 vibPat = intent?.getIntExtra(X_VPAT, 0) ?: 0
+                voiceMode = intent?.getIntExtra(X_VOICE, VOICE_OFF) ?: VOICE_OFF
+                leftMin = intent?.getIntExtra(X_LEFT, 0) ?: 0
+                speech = (if (text.isBlank()) "$title sent you a message" else "$title says $text").take(160)
+                if (voiceMode != VOICE_OFF) initTts()
                 _ringing.value = true
                 goForeground(buildNotification(snoozed = false))
                 startRinging()
@@ -88,7 +98,7 @@ class AlarmService : Service() {
         val uri: Uri = (if (saved.isNotBlank()) Uri.parse(saved) else null)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        try {
+        if (voiceMode != VOICE_ONLY) try {
             player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -98,10 +108,11 @@ class AlarmService : Service() {
                 setDataSource(this@AlarmService, uri)
                 isLooping = true
                 prepare(); start()
+                if (voiceMode == VOICE_BOTH) setVolume(0.3f, 0.3f) // keep the voice audible over the tone
             }
         } catch (_: Exception) { /* fall back to vibration only */ }
 
-        if (Store(this).ramp) { // gentle start: 10% → 100% over ~9 seconds
+        if (Store(this).ramp && voiceMode != VOICE_BOTH && player != null) { // gentle start: 10% → 100% over ~9 seconds
             vol = 0.1f
             player?.setVolume(vol, vol)
             h.postDelayed(rampStep, 1000)
@@ -109,8 +120,9 @@ class AlarmService : Service() {
 
         if (vib) getSystemService(Vibrator::class.java)
             .vibrate(VibrationEffect.createWaveform(VIB_PATTERNS[vibPat.coerceIn(0, VIB_PATTERNS.lastIndex)], 0))
+        if (voiceMode != VOICE_OFF) speakOnce()
         h.removeCallbacks(autoStop)
-        h.postDelayed(autoStop, 2 * 60_000L)
+        h.postDelayed(autoStop, autoStopMs())
     }
 
     private fun snooze() {
@@ -124,6 +136,8 @@ class AlarmService : Service() {
     private fun stopSound() {
         h.removeCallbacks(resume)
         h.removeCallbacks(rampStep)
+        h.removeCallbacks(speakAgain)
+        tts?.stop()
         try { player?.stop() } catch (_: Exception) {}
         player?.release(); player = null
         getSystemService(Vibrator::class.java).cancel()
@@ -142,7 +156,42 @@ class AlarmService : Service() {
         stopSelf()
     }
 
-    override fun onDestroy() { stopSound(); _ringing.value = false; super.onDestroy() }
+    override fun onDestroy() {
+        stopSound(); _ringing.value = false
+        tts?.shutdown(); tts = null; ttsReady = false
+        super.onDestroy()
+    }
+
+    /** Ring until the rule's time window ends (max 3 h); all-day rules stop after 10 minutes. */
+    private fun autoStopMs(): Long = if (leftMin > 0) leftMin.coerceAtMost(180) * 60_000L else 10 * 60_000L
+
+    private fun initTts() {
+        if (tts != null) return
+        tts = TextToSpeech(this) { status ->
+            val t = tts
+            if (status != TextToSpeech.SUCCESS || t == null) return@TextToSpeech
+            val r = t.setLanguage(Locale.getDefault())
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.ENGLISH)
+            t.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            )
+            t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { h.postDelayed(speakAgain, 1500) } // repeat until stopped
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun onError(utteranceId: String?) { h.postDelayed(speakAgain, 3000) }
+            })
+            ttsReady = true
+            h.post { speakOnce() }
+        }
+    }
+
+    private fun speakOnce() {
+        if (!ttsReady || !_ringing.value || voiceMode == VOICE_OFF) return
+        tts?.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "noti")
+    }
 
     private fun buildNotification(snoozed: Boolean): Notification {
         val nm = getSystemService(NotificationManager::class.java)
@@ -181,7 +230,8 @@ class AlarmService : Service() {
         const val ACTION_STOP = "com.codone.notiring.STOP"
         const val ACTION_SNOOZE = "com.codone.notiring.SNOOZE"
         const val X_APP = "app"; const val X_TITLE = "title"; const val X_TEXT = "text"
-        const val X_RULE = "rule"; const val X_TONE = "tone"; const val X_VIB = "vib"; const val X_VOL = "vol"; const val X_SNOOZE = "snz"; const val X_VPAT = "vpat"
+        const val X_RULE = "rule"; const val X_TONE = "tone"; const val X_VIB = "vib"; const val X_VOL = "vol"; const val X_SNOOZE = "snz"; const val X_VPAT = "vpat"; const val X_VOICE = "voice"; const val X_LEFT = "left"
+        const val VOICE_OFF = 0; const val VOICE_BOTH = 1; const val VOICE_ONLY = 2
         private const val CHANNEL = "alarm"
         private const val NOTIF_ID = 77
 
@@ -189,11 +239,14 @@ class AlarmService : Service() {
         val ringing: StateFlow<Boolean> = _ringing
 
         fun start(ctx: Context, app: String, title: String, text: String, rule: Rule? = null) {
+            val c = java.util.Calendar.getInstance()
+            val now = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
             ContextCompat.startForegroundService(
                 ctx, Intent(ctx, AlarmService::class.java)
                     .putExtra(X_APP, app).putExtra(X_TITLE, title).putExtra(X_TEXT, text)
                     .putExtra(X_RULE, rule?.name.orEmpty()).putExtra(X_TONE, rule?.tone.orEmpty())
                     .putExtra(X_VIB, rule?.vibrate ?: true).putExtra(X_VOL, rule?.volume ?: 100).putExtra(X_SNOOZE, rule?.snooze ?: 0).putExtra(X_VPAT, rule?.vibPattern ?: 0)
+                    .putExtra(X_VOICE, rule?.voice ?: VOICE_OFF).putExtra(X_LEFT, rule?.let { Matcher.minutesLeft(it, now) } ?: 0)
             )
         }
     }

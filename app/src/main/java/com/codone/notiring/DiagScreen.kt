@@ -45,6 +45,7 @@ fun DiagScreen(store: Store, tick: Int, onBack: () -> Unit) {
 
         Panel {
             StatusLine("Notification access", Perms.listenerOn(ctx))
+            StatusLine("Listener connected", NotiListener.connected)
             StatusLine("Alarm engine", store.masterOn, if (store.masterOn) "ON" else "PAUSED")
             StatusLine("Mute", !store.isMuted(), if (store.isMuted()) "until ${fmtClock(store.mutedUntil)}" else "off")
             StatusLine("Active rules", rules.any { it.enabled }, "${rules.count { it.enabled }} / ${rules.size}")

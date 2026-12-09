@@ -159,4 +159,23 @@ class FeaturesTest {
         assertEquals("no vibration", rule().copy(vibrate = false, vibPattern = 2).optionsText())
         assertEquals(VIB_NAMES.size, VIB_PATTERNS.size)
     }
+
+    @Test fun minutesLeftUntilWindowEnds() {
+        val night = rule(s = hm(22), e = hm(6))
+        assertEquals(420, Matcher.minutesLeft(night, hm(23)))
+        assertEquals(240, Matcher.minutesLeft(night, hm(2)))
+        assertEquals(0, Matcher.minutesLeft(night, hm(12)))          // outside window
+        assertEquals(0, Matcher.minutesLeft(rule(), hm(5)))          // all day
+        val two = rule(s = hm(22), e = hm(23), extra = listOf(Slot(hm(6), hm(8))))
+        assertEquals(60, Matcher.minutesLeft(two, hm(7)))
+        assertEquals(1, Matcher.minutesLeft(rule(s = hm(9), e = hm(10)), hm(9, 59)))
+    }
+
+    @Test fun voiceModeJsonAndText() {
+        assertEquals(0, Rule.from(rule().toJson().apply { remove("vo") }).voice)
+        val r = rule().copy(voice = 2)
+        assertEquals(2, Rule.from(r.toJson()).voice)
+        assertEquals("voice only", r.optionsText())
+        assertEquals("ringtone + voice", rule().copy(voice = 1).optionsText())
+    }
 }

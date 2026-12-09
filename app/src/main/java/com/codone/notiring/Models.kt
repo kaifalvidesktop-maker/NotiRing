@@ -16,6 +16,7 @@ enum class Messenger(val label: String, val pkg: String) {
 }
 
 const val ALL_DAYS = 127
+val VOICE_NAMES = listOf("Ringtone only", "Ringtone + voice", "Voice only")
 val VIB_NAMES = listOf("Pulse", "Long", "Rapid")
 val VIB_PATTERNS = listOf(longArrayOf(0, 800, 400), longArrayOf(0, 1500, 300), longArrayOf(0, 200, 150))
 val DAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -41,7 +42,8 @@ data class Rule(
     val vibrate: Boolean = true,
     val volume: Int = 100,               // percent of max alarm volume
     val snooze: Int = 0,                 // minutes; 0 = use the global snooze
-    val vibPattern: Int = 0              // index into VIB_PATTERNS
+    val vibPattern: Int = 0,             // index into VIB_PATTERNS
+    val voice: Int = 0                   // 0 ringtone only, 1 ringtone + spoken message, 2 spoken message only
 ) {
     fun windows(): List<Slot> = listOf(Slot(startMin, endMin)) + extra
     fun optionsText(): String = listOfNotNull(
@@ -50,6 +52,7 @@ data class Rule(
         if (vibrate && vibPattern != 0) "vibration ${VIB_NAMES[vibPattern.coerceIn(0, VIB_NAMES.lastIndex)].lowercase()}" else null,
         if (volume < 100) "volume $volume%" else null,
         if (snooze > 0) "snooze $snooze min" else null,
+        if (voice != 0) VOICE_NAMES[voice.coerceIn(0, VOICE_NAMES.lastIndex)].lowercase() else null,
         if (exclude.isNotBlank()) "ignore: $exclude" else null
     ).joinToString(" • ")
     val allDay get() = startMin == endMin
@@ -63,10 +66,10 @@ data class Rule(
         .put("apps", JSONArray(apps.toList()))
         .put("s", startMin).put("e", endMin).put("on", enabled).put("d", days)
         .put("x", JSONArray(extra.map { JSONObject().put("s", it.s).put("e", it.e) }))
-        .put("ex", exclude).put("tn", tone).put("vb", vibrate).put("vol", volume).put("sn", snooze).put("vp", vibPattern)
+        .put("ex", exclude).put("tn", tone).put("vb", vibrate).put("vol", volume).put("sn", snooze).put("vp", vibPattern).put("vo", voice)
 
     companion object {
-        fun blank() = Rule(System.currentTimeMillis(), "", "", setOf(Messenger.WHATSAPP.pkg), 22 * 60, 6 * 60, true)
+        fun blank() = Rule(System.currentTimeMillis(), "", "", setOf(Messenger.WHATSAPP.pkg), 0, 0, true) // all day by default
         fun from(o: JSONObject): Rule {
             val a = o.getJSONArray("apps")
             return Rule(
@@ -75,7 +78,7 @@ data class Rule(
                 o.getInt("s"), o.getInt("e"), o.optBoolean("on", true),
                 o.optInt("d", ALL_DAYS), // old saves have no "d" → every day
                 o.optJSONArray("x")?.let { x -> (0 until x.length()).map { Slot(x.getJSONObject(it).getInt("s"), x.getJSONObject(it).getInt("e")) } }.orEmpty(),
-                o.optString("ex"), o.optString("tn"), o.optBoolean("vb", true), o.optInt("vol", 100), o.optInt("sn", 0), o.optInt("vp", 0)
+                o.optString("ex"), o.optString("tn"), o.optBoolean("vb", true), o.optInt("vol", 100), o.optInt("sn", 0), o.optInt("vp", 0), o.optInt("vo", 0)
             )
         }
     }

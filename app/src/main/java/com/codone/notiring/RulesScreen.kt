@@ -142,6 +142,7 @@ internal fun RuleDialog(initial: Rule, onDismiss: () -> Unit, onSave: (Rule) -> 
     var volume by remember { mutableFloatStateOf(initial.volume.toFloat()) }
     var snooze by remember { mutableIntStateOf(initial.snooze) }
     var vibPattern by remember { mutableIntStateOf(initial.vibPattern) }
+    var voice by remember { mutableIntStateOf(initial.voice) }
 
     val toneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
@@ -191,6 +192,15 @@ internal fun RuleDialog(initial: Rule, onDismiss: () -> Unit, onSave: (Rule) -> 
                 }
 
                 Dim("Alarm for this rule")
+                Dim("Sound: speak \"<name> says <message>\" on repeat")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VOICE_NAMES.forEachIndexed { i, n ->
+                        FilterChip(
+                            selected = voice == i, onClick = { voice = i }, label = { Text(n) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = C.Violet, selectedLabelColor = Color.White)
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Ringtone", color = C.Text)
@@ -243,7 +253,7 @@ internal fun RuleDialog(initial: Rule, onDismiss: () -> Unit, onSave: (Rule) -> 
                             name = name.trim(), keyword = keyword.trim(), exclude = exclude.trim(), apps = apps,
                             startMin = start, endMin = e, days = days,
                             extra = if (allDay) emptyList() else extra.filter { it.s != it.e },
-                            tone = tone, vibrate = vibrate, volume = volume.toInt(), snooze = snooze, vibPattern = vibPattern
+                            tone = tone, vibrate = vibrate, volume = volume.toInt(), snooze = snooze, vibPattern = vibPattern, voice = voice
                         )
                     )
                 }

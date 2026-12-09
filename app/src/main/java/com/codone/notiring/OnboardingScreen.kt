@@ -89,7 +89,7 @@ fun OnboardingScreen(store: Store, tick: Int, onDone: () -> Unit) {
                 }
                 else -> {
                     Heading("4. Your first rule")
-                    Dim("Who should ring like an alarm? Use the name exactly as it appears in the notification. It rings 22:00–06:00 by default — you can change this later in Rules.")
+                    Dim("Who should ring like an alarm? Use the name exactly as it appears in the notification. It rings all day by default — set specific hours later in Rules.")
                     OutlinedTextField(name, { name = it }, label = { Text("Person or group name") }, singleLine = true, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Messenger.entries.forEach { m ->

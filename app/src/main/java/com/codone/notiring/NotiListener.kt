@@ -13,7 +13,10 @@ class NotiListener : NotificationListenerService() {
     /** [who] = everything that may contain the person/group name (title, conversation, senders). */
     private data class Parsed(val title: String, val text: String, val who: String, val conv: String, val senders: String)
 
+    override fun onListenerConnected() { connected = true }
+
     override fun onListenerDisconnected() {
+        connected = false
         // System killed/unbound us: ask to be bound again.
         requestRebind(ComponentName(this, NotiListener::class.java))
     }
@@ -50,7 +53,11 @@ class NotiListener : NotificationListenerService() {
             else -> Matcher.explain(store.rules(), sbn.packageName, p.who, p.text, nowMin, day)
         }
         store.addLog(LogEntry(System.currentTimeMillis(), app.label, p.title, p.text, rule != null, rule?.name.orEmpty(), why))
-        if (rule != null) AlarmService.start(this, app.label, p.title, p.text, rule)
+        if (rule != null) try {
+            AlarmService.start(this, app.label, p.title, p.text, rule)
+        } catch (e: Exception) { // e.g. Android refused to start the service; make it visible in the log
+            store.addLog(LogEntry(System.currentTimeMillis(), app.label, p.title, p.text, false, rule.name, "Alarm failed: ${e.javaClass.simpleName}"))
+        }
     }
 
     /**
@@ -79,5 +86,10 @@ class NotiListener : NotificationListenerService() {
         val joined = who.filter { it.isNotBlank() }.distinct().joinToString(" | ")
         if (joined.isBlank()) return null
         return Parsed(title.ifBlank { joined }, text, joined, conv, senders)
+    }
+
+    companion object {
+        /** True while Android has bound our listener (shown in Diagnostics). */
+        @Volatile var connected = false
     }
 }
