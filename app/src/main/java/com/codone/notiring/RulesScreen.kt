@@ -141,6 +141,7 @@ internal fun RuleDialog(initial: Rule, onDismiss: () -> Unit, onSave: (Rule) -> 
     var vibrate by remember { mutableStateOf(initial.vibrate) }
     var volume by remember { mutableFloatStateOf(initial.volume.toFloat()) }
     var snooze by remember { mutableIntStateOf(initial.snooze) }
+    var vibPattern by remember { mutableIntStateOf(initial.vibPattern) }
 
     val toneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
@@ -208,6 +209,14 @@ internal fun RuleDialog(initial: Rule, onDismiss: () -> Unit, onSave: (Rule) -> 
                     Checkbox(vibrate, { vibrate = it }, colors = CheckboxDefaults.colors(checkedColor = C.Violet))
                     Text("Vibrate", color = C.Text)
                 }
+                if (vibrate) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VIB_NAMES.forEachIndexed { i, n ->
+                        FilterChip(
+                            selected = vibPattern == i, onClick = { vibPattern = i }, label = { Text(n) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = C.Violet, selectedLabelColor = Color.White)
+                        )
+                    }
+                }
                 Dim("Volume ${volume.toInt()}%")
                 Slider(
                     volume, { volume = it }, valueRange = 20f..100f,
@@ -234,7 +243,7 @@ internal fun RuleDialog(initial: Rule, onDismiss: () -> Unit, onSave: (Rule) -> 
                             name = name.trim(), keyword = keyword.trim(), exclude = exclude.trim(), apps = apps,
                             startMin = start, endMin = e, days = days,
                             extra = if (allDay) emptyList() else extra.filter { it.s != it.e },
-                            tone = tone, vibrate = vibrate, volume = volume.toInt(), snooze = snooze
+                            tone = tone, vibrate = vibrate, volume = volume.toInt(), snooze = snooze, vibPattern = vibPattern
                         )
                     )
                 }

@@ -31,7 +31,7 @@ class AlarmService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private val h = Handler(Looper.getMainLooper())
     private var app = ""; private var title = ""; private var text = ""
-    private var ruleName = ""; private var tone = ""; private var vib = true; private var volPct = 100; private var snoozeOverride = 0
+    private var ruleName = ""; private var tone = ""; private var vib = true; private var volPct = 100; private var snoozeOverride = 0; private var vibPat = 0
     private val autoStop = Runnable { shutdown() }
     private val resume = Runnable { startRinging() }
     private var vol = 1f
@@ -59,6 +59,7 @@ class AlarmService : Service() {
                 vib = intent?.getBooleanExtra(X_VIB, true) ?: true
                 volPct = intent?.getIntExtra(X_VOL, 100) ?: 100
                 snoozeOverride = intent?.getIntExtra(X_SNOOZE, 0) ?: 0
+                vibPat = intent?.getIntExtra(X_VPAT, 0) ?: 0
                 _ringing.value = true
                 goForeground(buildNotification(snoozed = false))
                 startRinging()
@@ -107,7 +108,7 @@ class AlarmService : Service() {
         }
 
         if (vib) getSystemService(Vibrator::class.java)
-            .vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0))
+            .vibrate(VibrationEffect.createWaveform(VIB_PATTERNS[vibPat.coerceIn(0, VIB_PATTERNS.lastIndex)], 0))
         h.removeCallbacks(autoStop)
         h.postDelayed(autoStop, 2 * 60_000L)
     }
@@ -180,7 +181,7 @@ class AlarmService : Service() {
         const val ACTION_STOP = "com.codone.notiring.STOP"
         const val ACTION_SNOOZE = "com.codone.notiring.SNOOZE"
         const val X_APP = "app"; const val X_TITLE = "title"; const val X_TEXT = "text"
-        const val X_RULE = "rule"; const val X_TONE = "tone"; const val X_VIB = "vib"; const val X_VOL = "vol"; const val X_SNOOZE = "snz"
+        const val X_RULE = "rule"; const val X_TONE = "tone"; const val X_VIB = "vib"; const val X_VOL = "vol"; const val X_SNOOZE = "snz"; const val X_VPAT = "vpat"
         private const val CHANNEL = "alarm"
         private const val NOTIF_ID = 77
 
@@ -192,7 +193,7 @@ class AlarmService : Service() {
                 ctx, Intent(ctx, AlarmService::class.java)
                     .putExtra(X_APP, app).putExtra(X_TITLE, title).putExtra(X_TEXT, text)
                     .putExtra(X_RULE, rule?.name.orEmpty()).putExtra(X_TONE, rule?.tone.orEmpty())
-                    .putExtra(X_VIB, rule?.vibrate ?: true).putExtra(X_VOL, rule?.volume ?: 100).putExtra(X_SNOOZE, rule?.snooze ?: 0)
+                    .putExtra(X_VIB, rule?.vibrate ?: true).putExtra(X_VOL, rule?.volume ?: 100).putExtra(X_SNOOZE, rule?.snooze ?: 0).putExtra(X_VPAT, rule?.vibPattern ?: 0)
             )
         }
     }

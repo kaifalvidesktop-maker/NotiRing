@@ -2,7 +2,7 @@
 
 Android app (Kotlin + Jetpack Compose, black & violet UI) that reads **WhatsApp, Messenger, Telegram, imo** notifications and rings a **loud alarm** when the message comes from a **chosen person/group** during a **chosen time of day**.
 
-Part of the Codone project family. Status: **v0.3.1 (~2,420 Kotlin lines incl. tests)**. Not yet compiled on-device — first job for any agent with Android Studio: build, run tests, fix.
+Part of the Codone project family. Status: **v1.0.0 (~2,500 Kotlin lines incl. tests)**. Pure logic (Models, Matcher, Stats, Templates) compiled with kotlinc and **34 unit tests pass**. Android/Compose code is NOT yet built — first job for any agent with Android Studio: Sync, build, run on phone, fix errors.
 
 ---
 ## 1. How it works (flow)
@@ -77,7 +77,7 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 - [ ] Migrate Store → Room (rules, log) with migration from JSON
 - [x] Per-rule ringtone, volume, vibrate on/off
 - [x] Per-rule snooze length
-- [ ] Per-rule vibration pattern
+- [x] Per-rule vibration pattern (Pulse/Long/Rapid)
 - [x] Weekday selection per rule
 - [x] Multiple time slots per rule (up to 3 extra)
 - [x] "Ring for this" button on silent log entries (+ "Why silent" reason)
@@ -89,10 +89,11 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 
 ### Phase 3 — Polish & release  (UI + Docs agents)
 - [x] Onboarding wizard (permissions step-by-step)
-- [ ] Adaptive launcher icon, splash
-- [ ] Compose UI tests for Rules dialog and Onboarding
+- [x] Adaptive launcher icon (+ themed icon), Android 12 splash
+- [x] Compose UI tests (`app/src/androidTest`, run `./gradlew connectedDebugAndroidTest`)
 - [ ] Bangla + English strings (`strings.xml`)
-- [ ] Release signing, ProGuard, Play-policy review (notification access + full-screen intent need declarations)
+- [x] Release signing (`keystore.properties`), ProGuard/shrink
+- [ ] Play-policy review (notification access + full-screen intent need declarations)
 - [x] Export/import rules as JSON (Setup → Backup)
 
 ## 5. Multi-agent working rules
@@ -115,6 +116,7 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 | Date | Agent/Role | Change | Files |
 |---|---|---|---|
 | 2026-12-08 | Initial author | v0.1 MVP created | all |
+| 2026-12-08 | Initial author | v1.0.0: vibration patterns, `Stats.kt` extracted (pure), adaptive icon, splash, signing/ProGuard, androidTest, allowBackup=false | Models, AlarmService, RulesScreen, Stats, res, gradle |
 | 2026-12-08 | Initial author | v0.3.1: per-rule snooze (`Rule.snooze`, `AlarmService.X_SNOOZE`), Pause/Resume all rules, Reset all data (`Store.resetAll`) | Models, AlarmService, RulesScreen, SetupScreen, Store |
 | 2026-12-08 | Initial author | v0.3: multi time slots, per-rule tone/vibrate/volume, exclude words, onboarding, simulator, diagnostics, stats, templates, quiet hours, slide-to-stop, share log, log cap 500. `Matcher.check/inQuiet` added; `AlarmService.start` got optional `rule`; `Rule` gained `extra, exclude, tone, vibrate, volume`; `SetupScreen` signature changed | Models, Matcher, Store, NotiListener, AlarmService, AlarmActivity, RulesScreen, SetupScreen, MainActivity, new screens |
 | 2026-12-08 | Initial author | v0.2: weekdays, MessagingStyle parsing, mute (Home + tile), volume ramp, volume restore, export/import, OEM guide, boot rebind, "why silent" log, unit tests. `Matcher.match` gained optional `day` param; `Rule.days`, `LogEntry.why` added | Models, Matcher, Store, NotiListener, AlarmService, Rules/Log/Home/Setup screens, new files |
@@ -123,3 +125,14 @@ Each task: one agent, one file-set, one PR/commit. Mark `[x]` when done.
 1. Android Studio (Koala+), JDK 17. Open this folder → *Sync*.
 2. Run on Android 8.0+ (API 26+). Android Studio creates the Gradle wrapper if missing.
 3. First launch shows the onboarding wizard (Setup tab → Tools → *Show setup guide again* to replay). Otherwise: **Setup** tab → grant all 4 permissions → **Rules** tab → add a person/group → **Home → Test alarm**. Use **Setup → Tools → Rule simulator / Diagnostics** to debug matching; paste Diagnostics output into an agent chat to tune parsing.
+
+## 9. Not done (open for agents)
+- Bangla UI strings (all UI text is hardcoded English; extract to `strings.xml` + `values-bn/`)
+- Room migration (JSON store is enough for 500 log rows; only worth it if data grows)
+- Verify DND/silent-mode behavior and per-app notification parsing on real devices (use Setup → Tools → Diagnostics)
+
+## 10. Release build
+Copy `keystore.properties.example` → `keystore.properties`, create a keystore (`keytool -genkey -v -keystore notiring-release.jks -alias notiring -keyalg RSA -keysize 2048 -validity 10000`), then `./gradlew assembleRelease`.
+
+## 11. GitHub Actions
+`.github/workflows/build.yml` runs unit tests + builds a debug APK on every push/PR (download it from the run's *Artifacts*). Push a tag like `v1.0.0` to build a signed release APK and attach it to a GitHub Release (needs secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).

@@ -18,9 +18,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** "Group: Sender" / "Group (3 messages)" → "Group" — best guess of the name to use in a rule. */
-fun guessName(title: String) = title.substringBefore(":").substringBefore(" (").trim()
-
 @Composable
 fun LogScreen(store: Store, tick: Int) {
     var log by remember(tick) { mutableStateOf(store.log()) }

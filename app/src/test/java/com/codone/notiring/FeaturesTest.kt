@@ -67,7 +67,7 @@ class FeaturesTest {
     // ---- JSON
     @Test fun newRuleFieldsSurviveJsonRoundTrip() {
         val r = rule(kw = "k", ex = "e", extra = listOf(Slot(1, 2), Slot(3, 4)), days = 5)
-            .copy(tone = "content://tone/1", vibrate = false, volume = 55, snooze = 7)
+            .copy(tone = "content://tone/1", vibrate = false, volume = 55, snooze = 7, vibPattern = 2)
         assertEquals(r, Rule.from(r.toJson()))
     }
 
@@ -151,5 +151,12 @@ class FeaturesTest {
     @Test fun perRuleSnoozeIsOptionalAndShown() {
         assertEquals(0, Rule.from(rule().toJson().apply { remove("sn") }).snooze)
         assertEquals("snooze 3 min", rule().copy(snooze = 3).optionsText())
+    }
+
+    @Test fun vibrationPatternDefaultsAndText() {
+        assertEquals(0, Rule.from(rule().toJson().apply { remove("vp") }).vibPattern)
+        assertEquals("vibration long", rule().copy(vibPattern = 1).optionsText())
+        assertEquals("no vibration", rule().copy(vibrate = false, vibPattern = 2).optionsText())
+        assertEquals(VIB_NAMES.size, VIB_PATTERNS.size)
     }
 }
